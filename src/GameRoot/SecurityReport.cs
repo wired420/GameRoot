@@ -27,9 +27,8 @@ internal static class SecurityReport
 {
     private static Section[] Sections() =>
     [
-        new("BIOS Settings",
-            new Group(null, [new TpmCheck(), new SecureBootCheck(), new BiosVirtualizationCheck()]),
-            new Group("Virtualization", [new WindowsVirtualizationCheck(), new HyperVCheck()])),
+        new("BIOS Settings", new Group(null, [new TpmCheck(), new SecureBootCheck(), new BiosVirtualizationCheck()])),
+        new("Virtualization", new Group(null, [new WindowsVirtualizationCheck(), new HyperVCheck()])),
         new("Windows Settings", new Group(null, [new GameModeCheck(), new GpuSchedulingCheck(), new FastStartupCheck()])),
         new("Windows Security",
             new Group("Virus & threat protection", WindowsSecurityChecks.Defender()),

@@ -86,12 +86,8 @@ internal sealed class StatusBoard : Panel
     {
         public string? Title { get; } = title;
         public List<BoardGroup> Groups { get; } = [];
-        /// <summary>
-        /// A simple section is a half-width card (BIOS Settings, Windows Settings). It may hold one
-        /// small sub-heading (BIOS Settings > Virtualization); sections with several headings
-        /// (Windows Security) get the full-width layout instead.
-        /// </summary>
-        public bool IsSimple => Groups.Count(g => g.Title is not null) <= 1;
+        /// <summary>A simple section has no group headings (BIOS Settings, Virtualization, Windows Settings).</summary>
+        public bool IsSimple => Groups.All(g => g.Title is null);
     }
 
     private List<BoardSection> _sections = [];
@@ -264,18 +260,10 @@ internal sealed class StatusBoard : Panel
                 DrawPlate(g, new Rectangle(x, y, w, PlateHeight), section.Title.ToUpperInvariant(), _headerFont);
             y += PlateHeight + S(4);
         }
-        foreach (var group in section.Groups)
+        foreach (var check in section.Groups.SelectMany(gr => gr.Checks))
         {
-            if (group.Title is not null)
-            {
-                if (g is not null) DrawGroupHeading(g, group, x, y, w);
-                y += GroupHeight;
-            }
-            foreach (var check in group.Checks)
-            {
-                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
-                y += RowHeight;
-            }
+            if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
+            y += RowHeight;
         }
         return y - top;
     }
