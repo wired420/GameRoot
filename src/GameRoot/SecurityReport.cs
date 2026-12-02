@@ -55,6 +55,8 @@ internal static class SecurityReport
         "App & browser control" => "windowsdefender://appbrowser",
         "Exploit protection (system settings)" => "windowsdefender://exploitprotection",
         "Device security" => "windowsdefender://devicesecurity",
+        // Windows Features (Turn Windows features on or off), where Hyper-V and VM Platform live.
+        "Virtualization" => "optionalfeatures.exe",
         _ => null,
     };
 
