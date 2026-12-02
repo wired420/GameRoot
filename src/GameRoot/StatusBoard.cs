@@ -271,9 +271,12 @@ internal sealed class StatusBoard : Panel
                 if (g is not null) DrawGroupHeading(g, group, x, y, w);
                 y += GroupHeight;
             }
+            // Only the rows of a group that has sliders or buttons are pushed right to make room
+            // for them, so a read-only sub-group (Virtualization) lines up under its heading.
+            int groupSlot = group.Checks.Any(c => c.Toggle is not null || c.OpenTarget is not null) ? slot : 0;
             foreach (var check in group.Checks)
             {
-                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
+                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, groupSlot);
                 y += RowHeight;
             }
         }
