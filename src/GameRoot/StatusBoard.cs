@@ -145,12 +145,8 @@ internal sealed class StatusBoard : Panel
 
     private int OpenButtonWidth => S(46);
 
-    /// <summary>Left slot for a slider or row button, wide enough for either.</summary>
-    private int ControlSlot => Math.Max(SliderWidth, OpenButtonWidth) + S(10);
-
-    /// <summary>True when any check row in the section has its own slider or button.</summary>
-    private static bool NeedsSlot(BoardSection section) =>
-        section.Groups.Any(gr => gr.Checks.Any(c => c.Toggle is not null || c.OpenTarget is not null));
+    /// <summary>Slot just left of the light for a slider or row button, wide enough for either.</summary>
+    private int ControlSlot => Math.Max(SliderWidth, OpenButtonWidth) + S(14);
 
     /// <summary>Width reserved right of each label for the light and its value text.</summary>
     private int ValueColumn()
@@ -227,8 +223,8 @@ internal sealed class StatusBoard : Panel
             if (section.IsSimple)
             {
                 var right = i + 1 < _sections.Count && _sections[i + 1].IsSimple ? _sections[++i] : null;
-                int hL = SimpleCard(g, section, xL, y, colW, valueCol, NeedsSlot(section) ? ControlSlot : 0);
-                int hR = right is null ? 0 : SimpleCard(g, right, xR, y, colW, valueCol, NeedsSlot(right) ? ControlSlot : 0);
+                int hL = SimpleCard(g, section, xL, y, colW, valueCol);
+                int hR = right is null ? 0 : SimpleCard(g, right, xR, y, colW, valueCol);
                 y += Math.Max(hL, hR);
             }
             else
@@ -239,10 +235,9 @@ internal sealed class StatusBoard : Panel
                         DrawPlate(g, new Rectangle(m, y, width - m * 2, PlateHeight), section.Title.ToUpperInvariant(), _headerFont);
                     y += PlateHeight + S(4);
                 }
-                int slot = NeedsSlot(section) ? ControlSlot : 0;
                 var (left, rightGroups) = SplitGroups(section.Groups);
-                int yl = GroupColumn(g, left, xL, y, colW, valueCol, slot);
-                int yr = GroupColumn(g, rightGroups, xR, y, colW, valueCol, slot);
+                int yl = GroupColumn(g, left, xL, y, colW, valueCol);
+                int yr = GroupColumn(g, rightGroups, xR, y, colW, valueCol);
                 y = Math.Max(yl, yr);
             }
 
@@ -255,7 +250,7 @@ internal sealed class StatusBoard : Panel
         return y + m;
     }
 
-    private int SimpleCard(Graphics? g, BoardSection section, int x, int y, int w, int valueCol, int slot)
+    private int SimpleCard(Graphics? g, BoardSection section, int x, int y, int w, int valueCol)
     {
         int top = y;
         if (section.Title is not null)
@@ -271,19 +266,16 @@ internal sealed class StatusBoard : Panel
                 if (g is not null) DrawGroupHeading(g, group, x, y, w);
                 y += GroupHeight;
             }
-            // Only the rows of a group that has sliders or buttons are pushed right to make room
-            // for them, so a read-only sub-group (Virtualization) lines up under its heading.
-            int groupSlot = group.Checks.Any(c => c.Toggle is not null || c.OpenTarget is not null) ? slot : 0;
             foreach (var check in group.Checks)
             {
-                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, groupSlot);
+                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol);
                 y += RowHeight;
             }
         }
         return y - top;
     }
 
-    private int GroupColumn(Graphics? g, List<BoardGroup> groups, int x, int y, int w, int valueCol, int slot)
+    private int GroupColumn(Graphics? g, List<BoardGroup> groups, int x, int y, int w, int valueCol)
     {
         foreach (var group in groups)
         {
@@ -294,7 +286,7 @@ internal sealed class StatusBoard : Panel
             }
             foreach (var check in group.Checks)
             {
-                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
+                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol);
                 y += RowHeight;
             }
             y += S(4);
@@ -352,40 +344,42 @@ internal sealed class StatusBoard : Panel
     /// <summary>Width needed to show the whole board without scrolling.</summary>
     public int ContentWidth => _lines.Count == 0 ? 0 : MinWidth();
 
-    private void DrawCheck(Graphics g, ReportLine check, int x, int right, int y, int valueCol, int slot)
+    private void DrawCheck(Graphics g, ReportLine check, int x, int right, int y, int valueCol)
     {
         int h = RowHeight;
         int lightX = right - valueCol;
+        int d = LightSize;
 
-        // A slider sits at the start of the line for settings the app can change; a read-only row
-        // with its own Windows page (TPM) instead gets an "Open" button in the same slot.
+        // Every label starts at the left edge. A slider (settings the app can change) or an "Open"
+        // button (a read-only row with its own Windows page) sits on the right, just before the light.
+        int dotsEnd = lightX - S(10);
         if (check.Toggle is not null && check.IsOn is bool on)
         {
-            var slider = new Rectangle(x, y + (h - SliderHeight) / 2, SliderWidth, SliderHeight);
+            var slider = new Rectangle(lightX - S(14) - SliderWidth, y + (h - SliderHeight) / 2, SliderWidth, SliderHeight);
             DrawSlider(g, slider, on, _sliders.Count == _hoverSlider);
             _sliders.Add((slider, check));
+            dotsEnd = slider.Left - S(8);
         }
         else if (check.OpenTarget is not null)
         {
-            var btn = new Rectangle(x, y + (h - SliderHeight) / 2, OpenButtonWidth, SliderHeight);
+            var btn = new Rectangle(lightX - S(14) - OpenButtonWidth, y + (h - SliderHeight) / 2, OpenButtonWidth, SliderHeight);
             DrawOpenButton(g, btn, _openButtons.Count == _hoverOpen);
             _openButtons.Add((btn, check));
+            dotsEnd = btn.Left - S(8);
         }
-        int labelX = x + slot;
-        DrawText(g, check.Text, _labelFont, LabelColor, labelX, y, h);
 
+        DrawText(g, check.Text, _labelFont, LabelColor, x, y, h);
         int textW = TextRenderer.MeasureText(check.Text, _labelFont).Width;
-        if (lightX - S(10) > labelX + textW + S(6))
+        if (dotsEnd > x + textW + S(6))
         {
             using var dots = new Pen(Color.FromArgb(55, 60, 66), 1) { DashStyle = DashStyle.Dot };
-            g.DrawLine(dots, labelX + textW + S(6), y + h / 2, lightX - S(10), y + h / 2);
+            g.DrawLine(dots, x + textW + S(6), y + h / 2, dotsEnd, y + h / 2);
         }
 
-        int d = LightSize;
         if (check.Plain)
         {
-            // Plain status text (Enabled / Installed): no light, text lined up with the other values.
-            DrawText(g, Display(check.Value), _valueFont, LabelColor, lightX + d + S(12), y, h);
+            // Plain status text (Enabled / Installed): no light, and the text takes the light's place.
+            DrawText(g, Display(check.Value), _valueFont, LabelColor, lightX, y, h);
             return;
         }
         var (color, lit) = ColorFor(check.Value);
