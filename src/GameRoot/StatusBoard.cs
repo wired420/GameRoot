@@ -86,8 +86,12 @@ internal sealed class StatusBoard : Panel
     {
         public string? Title { get; } = title;
         public List<BoardGroup> Groups { get; } = [];
-        /// <summary>A simple section has no group headings (BIOS Settings, Windows Settings).</summary>
-        public bool IsSimple => Groups.All(g => g.Title is null);
+        /// <summary>
+        /// A simple section is a half-width card (BIOS Settings, Windows Settings). It may hold one
+        /// small sub-heading (BIOS Settings > Virtualization); sections with several headings
+        /// (Windows Security) get the full-width layout instead.
+        /// </summary>
+        public bool IsSimple => Groups.Count(g => g.Title is not null) <= 1;
     }
 
     private List<BoardSection> _sections = [];
@@ -260,10 +264,18 @@ internal sealed class StatusBoard : Panel
                 DrawPlate(g, new Rectangle(x, y, w, PlateHeight), section.Title.ToUpperInvariant(), _headerFont);
             y += PlateHeight + S(4);
         }
-        foreach (var check in section.Groups.SelectMany(gr => gr.Checks))
+        foreach (var group in section.Groups)
         {
-            if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
-            y += RowHeight;
+            if (group.Title is not null)
+            {
+                if (g is not null) DrawGroupHeading(g, group, x, y, w);
+                y += GroupHeight;
+            }
+            foreach (var check in group.Checks)
+            {
+                if (g is not null) DrawCheck(g, check, x + S(16), x + w, y, valueCol, slot);
+                y += RowHeight;
+            }
         }
         return y - top;
     }
@@ -274,22 +286,7 @@ internal sealed class StatusBoard : Panel
         {
             if (group.Title is not null)
             {
-                if (g is not null)
-                {
-                    DrawText(g, group.Title.ToUpperInvariant(), _groupFont, Hazard, x + S(8), y + S(6), GroupHeight - S(6));
-                    using var pen = new Pen(Color.FromArgb(90, Hazard), 1);
-                    g.DrawLine(pen, x + S(8), y + GroupHeight - S(3), x + w - S(4), y + GroupHeight - S(3));
-
-                    // One Open button per heading, sitting just after the heading text.
-                    if (group.Heading is { OpenTarget: not null } heading)
-                    {
-                        int titleW = TextRenderer.MeasureText(group.Title.ToUpperInvariant(), _groupFont).Width;
-                        var btn = new Rectangle(x + S(8) + titleW + S(10), y + (GroupHeight - SliderHeight) / 2 - S(1),
-                            OpenButtonWidth, SliderHeight);
-                        DrawOpenButton(g, btn, _openButtons.Count == _hoverOpen);
-                        _openButtons.Add((btn, heading));
-                    }
-                }
+                if (g is not null) DrawGroupHeading(g, group, x, y, w);
                 y += GroupHeight;
             }
             foreach (var check in group.Checks)
@@ -300,6 +297,25 @@ internal sealed class StatusBoard : Panel
             y += S(4);
         }
         return y;
+    }
+
+    /// <summary>A group heading with an underline, plus its Open button when it has a Windows page.</summary>
+    private void DrawGroupHeading(Graphics g, BoardGroup group, int x, int y, int w)
+    {
+        string title = group.Title!.ToUpperInvariant();
+        DrawText(g, title, _groupFont, Hazard, x + S(8), y + S(6), GroupHeight - S(6));
+        using var pen = new Pen(Color.FromArgb(90, Hazard), 1);
+        g.DrawLine(pen, x + S(8), y + GroupHeight - S(3), x + w - S(4), y + GroupHeight - S(3));
+
+        // One Open button per heading, sitting just after the heading text.
+        if (group.Heading is { OpenTarget: not null } heading)
+        {
+            int titleW = TextRenderer.MeasureText(title, _groupFont).Width;
+            var btn = new Rectangle(x + S(8) + titleW + S(10), y + (GroupHeight - SliderHeight) / 2 - S(1),
+                OpenButtonWidth, SliderHeight);
+            DrawOpenButton(g, btn, _openButtons.Count == _hoverOpen);
+            _openButtons.Add((btn, heading));
+        }
     }
 
     /// <summary>
@@ -362,8 +378,14 @@ internal sealed class StatusBoard : Panel
             g.DrawLine(dots, labelX + textW + S(6), y + h / 2, lightX - S(10), y + h / 2);
         }
 
-        var (color, lit) = ColorFor(check.Value);
         int d = LightSize;
+        if (check.Plain)
+        {
+            // Plain status text (Enabled / Installed): no light, text lined up with the other values.
+            DrawText(g, Display(check.Value), _valueFont, LabelColor, lightX + d + S(12), y, h);
+            return;
+        }
+        var (color, lit) = ColorFor(check.Value);
         DrawLight(g, new Rectangle(lightX, y + (h - d) / 2, d, d), color, lit);
         DrawText(g, Display(check.Value), _valueFont, lit ? color : DimText, lightX + d + S(12), y, h);
     }

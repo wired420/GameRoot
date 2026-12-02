@@ -19,7 +19,9 @@ the setting is changed there, in Windows' own UI. TPM and Secure Boot are firmwa
 
 ## What it checks
 
-1. **TPM** and **Secure Boot**, each a plain On or Off.
+1. **TPM** and **Secure Boot**, each a plain On or Off, and BIOS **Virtualization** (Enabled or Disabled, no light).
+   A **Virtualization** sub-heading shows whether Windows is using virtualization (its hypervisor is running)
+   and whether **Hyper-V** is installed (Installed or Not detected), also with no lights.
 2. **Game Mode**, **Hardware-accelerated GPU scheduling** and **Fast Boot**.
 3. **Windows Security**, matching the pages of the Windows Security app (minus health, family options and history):
    - Virus & threat protection: Defender Antivirus, real-time, cloud-delivered, sample submission, Tamper Protection, controlled folder access

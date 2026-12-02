@@ -15,7 +15,8 @@ internal enum LineKind { SectionTitle, GroupTitle, Check, Separator }
 /// <summary>One line of the report: a heading, a check with its value, or a separator.</summary>
 /// <param name="Toggle">Set on a check whose setting the app can change; null for read-only rows.</param>
 /// <param name="OpenTarget">A Windows page (URI or console) to open for this row; null when there is none.</param>
-internal sealed record ReportLine(LineKind Kind, int Depth, string Text, string? Value = null, IToggle? Toggle = null, string? OpenTarget = null)
+/// <param name="Plain">True for a check shown as plain text, with no indicator light.</param>
+internal sealed record ReportLine(LineKind Kind, int Depth, string Text, string? Value = null, IToggle? Toggle = null, string? OpenTarget = null, bool Plain = false)
 {
     /// <summary>The on/off state a slider should show. Null when the value isn't a plain on/off.</summary>
     public bool? IsOn => Value switch { "On" => true, "Off" => false, _ => null };
@@ -26,7 +27,9 @@ internal static class SecurityReport
 {
     private static Section[] Sections() =>
     [
-        new("BIOS Settings", new Group(null, [new TpmCheck(), new SecureBootCheck()])),
+        new("BIOS Settings",
+            new Group(null, [new TpmCheck(), new SecureBootCheck(), new BiosVirtualizationCheck()]),
+            new Group("Virtualization", [new WindowsVirtualizationCheck(), new HyperVCheck()])),
         new("Windows Settings", new Group(null, [new GameModeCheck(), new GpuSchedulingCheck(), new FastStartupCheck()])),
         new("Windows Security",
             new Group("Virus & threat protection", WindowsSecurityChecks.Defender()),
@@ -82,12 +85,13 @@ internal static class SecurityReport
                 foreach (var check in group.Checks)
                 {
                     progress?.Report(new ScanProgress((double)done / total, $"Checking {check.Name}..."));
-                    string value = Run(check).Value;
+                    var result = Run(check);
+                    string value = result.Value;
                     done++;
                     // A slider appears only when the value is a plain On/Off we can actually set.
                     var toggle = check as IToggle;
                     bool settable = toggle is not null && value is "On" or "Off";
-                    lines.Add(new ReportLine(LineKind.Check, depth, check.Name, value, settable ? toggle : null));
+                    lines.Add(new ReportLine(LineKind.Check, depth, check.Name, value, settable ? toggle : null, Plain: result.Plain));
                 }
             }
 
